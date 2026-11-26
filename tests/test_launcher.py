@@ -13,10 +13,10 @@ class LauncherChecks(unittest.TestCase):
             self.assertTrue(launcher.is_ready())
 
     def test_existing_server_is_reused_without_starting_another(self):
-        with patch.object(launcher, 'prepare_frontend'), patch.object(launcher, 'is_ready', return_value=True), patch.object(launcher.webbrowser, 'open') as browser, patch.object(launcher.subprocess, 'Popen') as spawn:
+        with patch.object(launcher, 'prepare_frontend'), patch.object(launcher, 'is_ready', return_value=True), patch.object(launcher, 'get_json', return_value={'authenticated': False}), patch.object(launcher.webbrowser, 'open') as browser, patch.object(launcher.subprocess, 'Popen') as spawn:
             self.assertEqual(launcher.main(), 0)
             spawn.assert_not_called()
-            browser.assert_called_once_with(launcher.URL + '/dashboard')
+            browser.assert_called_once_with(launcher.URL + '/')
 
     def test_startup_failure_does_not_open_browser(self):
         process = Mock()

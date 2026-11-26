@@ -10,8 +10,9 @@
 venv
 frontend/.vite
 notebooks
-project-proposal
-Journal
+docs/
+data/local/
+detection/models/backups/
 *.md
 !README.md
 detection/models/*.joblib

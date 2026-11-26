@@ -6,7 +6,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ---- Stage 1: frontend ----
-FROM node:22-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /fe
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm ci
@@ -36,7 +36,7 @@ COPY --from=frontend /fe/dist ./frontend/dist
 # Train detection models + write metrics at build time so the image is ready.
 RUN python -m detection.train_baseline
 
-RUN useradd --create-home nexora && chown -R nexora:nexora /app
+RUN mkdir -p /app/data/local && useradd --create-home nexora && chown -R nexora:nexora /app
 USER nexora
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \

@@ -45,3 +45,4 @@ data/raw/
 !.env.example
 .pytest_cache/
 detection/models/backups/
+data/local/

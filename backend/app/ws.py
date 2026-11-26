@@ -4,6 +4,7 @@ import asyncio
 from typing import Any, Dict, Set
 
 from fastapi import WebSocket
+from .routers.auth import authenticated
 
 
 class ConnectionManager:
@@ -31,6 +32,9 @@ class ConnectionManager:
             targets = list(self._active)
         async def send(ws):
             try:
+                if not authenticated(ws):
+                    await asyncio.wait_for(ws.close(code=1008), timeout=2)
+                    return ws
                 await asyncio.wait_for(ws.send_json(message), timeout=2)
             except Exception:
                 return ws

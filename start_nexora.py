@@ -1,7 +1,8 @@
-"""Local one-click startup; launched by Start Nexora.bat."""
+"""Local one-click startup, launched by run.bat."""
 from __future__ import annotations
 
 import json
+import hashlib
 import shutil
 import socket
 import subprocess
@@ -11,6 +12,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
+from backend.app.local_account import ACCOUNT_PATH, main as setup_account
 
 ROOT = Path(__file__).resolve().parent
 URL = 'http://127.0.0.1:8000'
@@ -21,7 +23,8 @@ HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def get_json(path):
     try:
         with HTTP.open(URL + path, timeout=1) as response:
-            return json.load(response)
+            data = json.load(response)
+            return data if isinstance(data, dict) else {}
     except (OSError, urllib.error.URLError, ValueError):
         return {}
 
@@ -42,11 +45,37 @@ def prepare_frontend():
         return
     npm = shutil.which('npm.cmd' if sys.platform == 'win32' else 'npm')
     if not npm:
-        raise RuntimeError('The dashboard needs building. Install Node.js, then double-click Start Nexora.bat again.')
-    if not (frontend / 'node_modules').is_dir():
-        raise RuntimeError('Frontend dependencies are missing. Run: npm ci --prefix frontend')
+        raise RuntimeError('Install Node.js 24, then reopen run.bat.')
+    if not (frontend / 'package.json').is_file() or not (frontend / 'package-lock.json').is_file():
+        raise RuntimeError('Frontend setup files are missing. Use a complete clone of the repository.')
+    dependencies = frontend / 'node_modules'
+    stamp = dependencies / '.nexora-lock'
+    digest = hashlib.sha256((frontend / 'package-lock.json').read_bytes()).hexdigest()
+    if not stamp.is_file() or stamp.read_text() != digest or not (dependencies / 'vite' / 'package.json').is_file():
+        print('Installing frontend dependencies...', flush=True)
+        subprocess.run([npm, 'ci', '--no-audit', '--no-fund'], cwd=frontend, check=True)
+        stamp.write_text(digest)
     print('Building the dashboard...', flush=True)
-    subprocess.run([npm, 'run', 'build', '--prefix', str(frontend)], cwd=ROOT, check=True)
+    subprocess.run([npm, 'run', 'build'], cwd=frontend, check=True)
+
+
+def prepare_backend() -> str:
+    environment = ROOT / '.venv'
+    python = environment / ('Scripts/python.exe' if sys.platform == 'win32' else 'bin/python')
+    if not python.is_file():
+        print('Creating the Python environment...', flush=True)
+        subprocess.run([sys.executable, '-m', 'venv', str(environment)], cwd=ROOT, check=True)
+    stamp = environment / '.nexora-requirements'
+    digest = hashlib.sha256((ROOT / 'requirements.txt').read_bytes()).hexdigest()
+    if not stamp.is_file() or stamp.read_text() != digest:
+        print('Installing Python dependencies...', flush=True)
+        subprocess.run([str(python), '-m', 'pip', 'install', '-r', 'requirements.txt'], cwd=ROOT, check=True)
+        stamp.write_text(digest)
+    models = ROOT / 'detection' / 'models'
+    if not all((models / name).is_file() for name in ('isoforest.joblib', 'isoforest_norm.json')):
+        print('Training the application model...', flush=True)
+        subprocess.run([str(python), '-m', 'detection.train_baseline'], cwd=ROOT, check=True)
+    return str(python)
 
 
 def wait_until_ready(process, timeout=60):
@@ -63,10 +92,14 @@ def wait_until_ready(process, timeout=60):
 def main():
     process = None
     try:
-        prepare_frontend()
+        if sys.argv[1:] == ['--reset-account']:
+            setup_account()
+            return 0
         if is_ready():
+            if 'authenticated' not in get_json('/api/auth/session'):
+                raise RuntimeError('An earlier Nexora server is running. Stop it and reopen run.bat to load the sign-in page.')
             print('Nexora is already running. Opening the dashboard.', flush=True)
-            webbrowser.open(URL + '/dashboard')
+            webbrowser.open(URL + '/')
             return 0
         # Never stop or reuse an unrelated service occupying the port.
         with socket.socket() as probe:
@@ -74,13 +107,17 @@ def main():
                 probe.bind(('127.0.0.1', 8000))
             except OSError as error:
                 raise RuntimeError('Port 8000 is in use, but a healthy Nexora server was not found. Close the conflicting server and try again.') from error
+        if not ACCOUNT_PATH.is_file():
+            setup_account()
+        prepare_frontend()
+        python = prepare_backend()
         print('Starting Nexora. Keep this window open. Press Ctrl+C to stop.', flush=True)
-        process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'backend.app.main:app',
+        process = subprocess.Popen([python, '-m', 'uvicorn', 'backend.app.main:app',
                                     '--host', '127.0.0.1', '--port', '8000'], cwd=ROOT)
         wait_until_ready(process)
-        print(f'Dashboard: {URL}/dashboard', flush=True)
-        if not webbrowser.open(URL + '/dashboard'):
-            print('Open the dashboard address above in your browser.', flush=True)
+        print(f'Nexora: {URL}/', flush=True)
+        if not webbrowser.open(URL + '/'):
+            print('Open the address above in your browser.', flush=True)
         return process.wait()
     except KeyboardInterrupt:
         print('\nStopping Nexora...', flush=True)

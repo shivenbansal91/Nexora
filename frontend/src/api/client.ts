@@ -1,38 +1,37 @@
 // REST + WebSocket client for the Nexora backend.
 //
-// Base URL resolution:
-//   - VITE_API_BASE env wins if set (e.g. http://localhost:8000)
-//   - else, when running the Vite dev server (port 5173), talk to :8000
-//   - else (served by the backend itself) use same-origin ("")
+// Requests are same-origin. Vite proxies API and WebSocket traffic in dev.
 
 import type { Incident, LiveStats, NexoraEvent } from "../types/nexora";
 
-function resolveBase(): string {
-  const env = import.meta.env.VITE_API_BASE as string | undefined;
-  if (env !== undefined && env !== "") return env.replace(/\/$/, "");
-  if (import.meta.env.DEV && typeof window !== "undefined") {
-    return `${window.location.protocol}//${window.location.hostname}:8000`;
-  }
-  return "";
-}
-
-export const API_BASE = resolveBase();
-
 export function wsUrl(path = "/ws/events"): string {
-  if (API_BASE) {
-    return API_BASE.replace(/^http/, "ws") + path;
-  }
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${window.location.host}${path}`;
 }
 
 async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`);
+  const res = await fetch(path);
+  if (res.status === 401) window.dispatchEvent(new Event('nexora-session-ended'));
   if (!res.ok) throw new Error(`${path} -> ${res.status}`);
   return res.json() as Promise<T>;
 }
 
 export const api = {
+  session: () => getJSON<{ authenticated: boolean }>('/api/auth/session'),
+  login: async (email: string, password: string, remember: boolean) => {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, remember }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not sign in. Check your details and try again.');
+    }
+  },
+  logout: async () => {
+    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    if (!response.ok) throw new Error('Could not sign out. Try again.');
+  },
   health: () => getJSON<{ status: string; ml_models_loaded: boolean }>("/api/health"),
   events: (limit = 50, flaggedOnly = false) =>
     getJSON<NexoraEvent[]>(`/api/events?limit=${limit}&flagged_only=${flaggedOnly}`),
@@ -45,7 +44,8 @@ export const api = {
   metrics: () => getJSON<MetricsResponse>("/api/metrics"),
   attackTypes: () => getJSON<{ attack_types: string[] }>("/api/simulate/attack-types"),
   injectAttack: async (type: string) => {
-    const res = await fetch(`${API_BASE}/api/simulate/attack/${type}`, { method: "POST" });
+    const res = await fetch(`/api/simulate/attack/${type}`, { method: "POST" });
+    if (res.status === 401) window.dispatchEvent(new Event('nexora-session-ended'));
     if (!res.ok) throw new Error(`inject ${type} -> ${res.status}`);
     return res.json() as Promise<{ status: string; attack_type: string; injected: number }>;
   },
@@ -130,6 +130,9 @@ export function openEventSocket(
     ws.onclose = () => {
       onStatus?.(false);
       if (closed) return;
+      void api.session().then(({ authenticated }) => {
+        if (!closed && !authenticated) window.dispatchEvent(new Event('nexora-session-ended'));
+      }).catch(() => {});
       retry = Math.min(retry + 1, 6);
       timer = setTimeout(connect, 500 * retry);
     };

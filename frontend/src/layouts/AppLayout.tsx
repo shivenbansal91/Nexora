@@ -1,18 +1,34 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
 import WaveImg from './../assets/Wave.png';
 import { useLive } from '../live/LiveContext';
-import { Bell } from 'lucide-react';
+import { Bell, LogOut } from 'lucide-react';
+import { api } from '../api/client';
 import { useDismissiblePanel } from '../hooks/useDismissiblePanel';
 
 /**
  * AppLayout — Fixed sidebar + fixed topbar, window scrolls naturally.
  * Native page scrolling keeps nested panels independently scrollable.
  */
-const AppLayout: React.FC = () => {
+const AppLayout: React.FC<{ onSignedOut: () => void }> = ({ onSignedOut }) => {
   const { stats, connected, incidents } = useLive();
   const threatCount = stats.active_threats;
   const { pathname } = useLocation();
+  const [signOutError, setSignOutError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    setSignOutError('');
+    setSigningOut(true);
+    try {
+      await api.logout();
+      onSignedOut();
+    } catch {
+      setSignOutError('Could not sign out. Try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
   useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [pathname]);
   const { ref: notificationsRef, open: notificationsOpen, close: closeNotifications, toggle: toggleNotifications } = useDismissiblePanel();
   return (
@@ -125,7 +141,8 @@ const AppLayout: React.FC = () => {
             </div>}
           </div>
           <div className="w-px h-4 bg-slate-200"></div>
-<span className="text-xs text-slate-500">Analyst workspace</span>
+          <button type="button" onClick={signOut} disabled={signingOut} className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-slate-600 hover:bg-slate-100" aria-label="Sign out" title="Sign out"><LogOut size={16} aria-hidden="true"/><span className="hidden sm:inline">Sign out</span></button>
+          {signOutError && <p role="alert" className="absolute right-4 top-full mt-2 rounded-lg bg-white p-3 text-sm text-rose-700 shadow">{signOutError}</p>}
         </div>
       </header>
 

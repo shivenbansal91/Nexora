@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from . import bootstrap  # noqa: F401  (sets sys.path first)
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -22,7 +22,7 @@ from .config import settings
 from .db import init_db
 from .pipeline import pipeline
 from .ws import manager
-from .routers import events, incidents, simulate, metrics
+from .routers import auth, events, incidents, simulate, metrics
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -45,6 +45,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware('http')
+async def protect_workspace(request: Request, call_next):
+    path = request.url.path
+    if path == '/api' or path.startswith('/api/'):
+        if request.method not in {'GET', 'HEAD', 'OPTIONS'} and not auth.trusted_origin(request):
+            return JSONResponse({'detail': 'Origin is not allowed.'}, 403)
+        public = {'/api', '/api/health', '/api/auth/login', '/api/auth/logout', '/api/auth/session'}
+        if request.method != 'OPTIONS' and path not in public and not auth.authenticated(request):
+            return JSONResponse({'detail': 'Sign in to continue.'}, 401)
+        response = await call_next(request)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    return await call_next(request)
+
+
+app.include_router(auth.router, prefix='/api')
+
 app.include_router(events.router, prefix="/api")
 app.include_router(incidents.router, prefix="/api")
 app.include_router(simulate.router, prefix="/api")
@@ -63,6 +81,9 @@ def api_root():
 
 @app.websocket("/ws/events")
 async def ws_events(ws: WebSocket):
+    if not auth.trusted_origin(ws) or not auth.authenticated(ws):
+        await ws.close(code=1008)
+        return
     await manager.connect(ws)
     # Send a snapshot so a just-connected client isn't blank.
     await ws.send_json({"type": "stats", "data": pipeline.stats()})

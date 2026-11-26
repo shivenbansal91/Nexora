@@ -430,13 +430,12 @@ representative labelled samples, including negative examples.
 
 ### Q41. Is it production-ready or tamper-proof?
 
-No production effectiveness or tamper-proof evidence claim is justified.
-The local demo lacks real-log adapters, a built-in account system, mature
-retention controls, complete operational monitoring and validated real-world
-effectiveness. SQL storage and hashed incident identifiers do not make logs
-cryptographically tamper-proof. Use one process for the current in-memory live
-pipeline. Public use would need authentication, trusted ingestion, TLS and
-appropriate data-handling controls.
+The demo uses a single local account and keeps active sessions in the same
+process that runs the event pipeline. Production use would require identity and
+access management, trusted log ingestion, TLS, retention controls, operational
+monitoring and validation on real telemetry. The prototype stores evidence in
+SQL and uses hashed incident identifiers for deduplication. Tamper-evident
+storage would require a separate evidence integrity mechanism.
 
 ### Q42. What improvements would you make next?
 
@@ -488,6 +487,3 @@ the boundaries. Understand the other answers well enough to explain them in
 your own words. If a capability is unimplemented, identify it as future work
 rather than improvising an answer that contradicts the demonstration.
 
-Documentation note: README.md currently contains unresolved merge-conflict
-markers. Clean that file before submitting or sharing the repository; this
-guide was grounded in implementation and stored results rather than its heading.
