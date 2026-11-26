@@ -24,33 +24,33 @@ const LiveActivityPage: React.FC = () => {
   const filtered = filter === 'all' ? rows : rows.filter((r) => r.ev.severity === filter);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-shrink-0 px-8 py-6 border-b border-slate-200/60 bg-white/30 backdrop-blur-sm">
+    <div className="mx-auto max-w-[1440px] space-y-5 px-8 py-8">
+      <div className="border-b border-slate-200 pb-4">
         <div className="flex items-end justify-between flex-wrap gap-3">
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <h1 className="text-3xl font-serif italic text-slate-900 font-normal">Live Event Stream</h1>
+            <p className="text-sm text-slate-600 mt-1">Simulated events processed by the detection engine. Flagged events feed the correlation engine.</p>
+            <div className="flex items-center gap-2 mt-2">
               <span className="relative flex h-2 w-2">
                 <span className={`absolute inline-flex h-full w-full rounded-full ${connected ? 'bg-emerald-400 animate-ping' : 'bg-slate-300'} opacity-75`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${connected ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               </span>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400 font-semibold">
-                {connected ? 'Simulated telemetry · streaming' : 'Reconnecting…'}
+              <span className="text-xs text-slate-600">
+                {connected ? 'Streaming' : 'Reconnecting…'}
               </span>
             </div>
-            <h1 className="text-3xl font-serif italic text-slate-900 font-normal">Live Event Stream</h1>
-            <p className="text-xs text-slate-500 mt-1">Every event the detection engine scores, in real time. Flagged events feed the correlation engine.</p>
           </div>
-          <button onClick={() => injectAttack()}
-            className="px-4 py-2 rounded-xl text-[12px] font-semibold bg-slate-900 text-white hover:bg-slate-700 transition">
+          <button onClick={() => injectAttack()} disabled={!connected}
+            className="px-4 py-2 rounded-xl text-[12px] font-semibold bg-slate-900 text-white hover:bg-slate-700 transition disabled:opacity-50">
             Inject Random Attack
           </button>
         </div>
 
-        <div className="flex items-center gap-2 mt-4">
+        <div className="flex flex-wrap items-center gap-2 mt-4" role="group" aria-label="Filter events by severity">
           {FILTERS.map((f) => (
             <button key={f} onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize transition ${
+              className={`min-h-8 px-3 py-1 rounded-full text-[11px] font-semibold capitalize transition ${
                 filter === f ? 'bg-slate-900 text-white' : 'bg-slate-100/80 text-slate-500 hover:bg-slate-200'
               }`}>
               {f === 'all' ? 'All' : SEV_CONFIG[f].label}
@@ -59,8 +59,7 @@ const LiveActivityPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 px-8 py-5 overflow-auto">
-        <div className="bg-white/90 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+      <div className="live-event-list bg-white/90 rounded-2xl border border-slate-200">
           <AnimatePresence initial={false}>
             {filtered.length === 0 && (
               <div className="px-6 py-10 text-center text-[13px] text-slate-400">
@@ -76,30 +75,30 @@ const LiveActivityPage: React.FC = () => {
                   className="border-b border-slate-100 last:border-0">
                   <button onClick={() => setExpanded(open ? null : raw.id)}
                     aria-expanded={open}
-                    className="w-full flex items-center gap-4 px-6 py-3 hover:bg-slate-50/70 transition text-left">
-                    <span className="font-mono text-[11px] text-slate-400 w-[72px]">{ev.time}</span>
-                    <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-                    <span className={`text-[12px] font-semibold w-[130px] ${cfg.color}`}>{ev.label}</span>
-                    <span className="font-mono text-[11px] text-slate-500 w-[180px] truncate">{ev.path}</span>
-                    <span className="font-mono text-[11px] text-slate-400 w-[110px]">{ev.ip}</span>
-                    <span className="text-[12px] text-slate-500 flex-1 truncate">{ev.detail}</span>
+                    className="live-event-row w-full items-center rounded-xl px-4 py-3 text-left transition hover:bg-slate-50 sm:px-5">
+                    <time dateTime={raw.timestamp} className="live-event-time font-mono text-[11px] text-slate-500">{ev.time}</time>
+                    <span className={`live-event-type flex items-center gap-2 text-xs font-semibold ${cfg.color}`}>
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${cfg.dot}`} />{ev.label}
+                    </span>
+                    <span className="live-event-path font-mono text-[11px] text-slate-600" title={ev.path}>{ev.path}</span>
+                    <span className="live-event-ip font-mono text-[11px] text-slate-600">{ev.ip}</span>
+                    <span className="live-event-detail text-xs text-slate-600" title={ev.detail}>{ev.detail}</span>
                     {raw.flagged && (
-                      <span className="text-[9px] font-mono font-bold uppercase bg-rose-50 text-rose-600 border border-rose-200 px-1.5 py-0.5 rounded">flagged</span>
+                      <span className="live-event-flag justify-self-start rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">Flagged</span>
                     )}
                   </button>
                   {open && (
-                    <div className="px-6 pb-4 pt-1 bg-slate-50/60 text-[11px] font-mono text-slate-500 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
-                      <div><span className="text-slate-400">user:</span> {raw.user}</div>
-                      <div><span className="text-slate-400">session:</span> {raw.session.slice(0, 10)}</div>
-                      <div><span className="text-slate-400">anomaly:</span> {raw.anomaly_score ?? '—'}</div>
-                      <div><span className="text-slate-400">label:</span> {raw.attack_label ?? 'benign'}</div>
-                    </div>
+                    <dl className="grid grid-cols-2 gap-3 break-words border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs sm:px-5 md:grid-cols-4">
+                      <div><dt className="text-slate-500">User</dt><dd className="mt-0.5 font-mono">{raw.user || '—'}</dd></div>
+                      <div><dt className="text-slate-500">Session</dt><dd className="mt-0.5 font-mono">{raw.session || '—'}</dd></div>
+                      <div><dt className="text-slate-500">Anomaly score</dt><dd className="mt-0.5 font-mono">{raw.anomaly_score ?? '—'}</dd></div>
+                      <div><dt className="text-slate-500">Detector label</dt><dd className="mt-0.5 font-mono">{raw.attack_label?.replaceAll('_', ' ') ?? '—'}</dd></div>
+                    </dl>
                   )}
                 </motion.div>
               );
             })}
           </AnimatePresence>
-        </div>
       </div>
     </div>
   );

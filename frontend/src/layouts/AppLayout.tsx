@@ -56,9 +56,7 @@ const AppLayout: React.FC<{ onSignedOut: () => void }> = ({ onSignedOut }) => {
           {/* Logo */}
           <div className="px-5 pt-6 pb-2">
             <div className="flex items-center gap-2.5 mb-8">
-              <div className="h-7 w-7 rounded-lg bg-slate-950 flex items-center justify-center shadow-sm">
-                <span className="text-white font-bold text-[13px] font-serif tracking-tight">N</span>
-              </div>
+              <img src="/nexora-mark.svg" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-lg shadow-sm" />
               <div>
                 <div className="text-[11px] font-extrabold tracking-[0.2em] text-slate-900 uppercase">N E X O R A</div>
                 <div className="text-[9px] tracking-[0.12em] text-slate-500 font-semibold uppercase">Security monitoring</div>

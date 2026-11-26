@@ -44,7 +44,7 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="dashboard-shell">
-      <div className="dashboard-hero relative mb-6">
+      <div className="dashboard-hero relative">
         {/* Giant Globe Watermark */}
         <div className="dashboard-globe pointer-events-none select-none" aria-hidden="true">
           <img src={SideGlobeImg} alt="" className="w-full h-full object-contain"
@@ -53,42 +53,33 @@ const Dashboard: React.FC = () => {
               maskImage: 'radial-gradient(circle, black 35%, transparent 68%)' }} />
         </div>
 
-        {/* TOP ROW */}
-        <div className="dashboard-intro relative z-10">
-          <div className="max-w-[400px]">
+        <div className="dashboard-overview relative z-10">
+          <div>
             <h1 className="dashboard-title font-serif font-normal tracking-tight text-slate-900">
-              Security<br />overview.
+              Security overview.
             </h1>
             <p className="text-[13px] text-slate-500 mt-2.5 font-light">
               Review simulated events, detection alerts and reconstructed incidents.
             </p>
-
-            <div className="flex items-end gap-8 mt-7">
-              <div>
-                <div className="text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">{formatEvents(eventCount)}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
-                  Events <span className="text-[10px] font-mono font-semibold text-emerald-500">live</span>
-                </div>
-              </div>
-              <div>
-                <div className="text-[26px] font-bold tracking-tight tabular-nums text-amber-600">{anomalyCount}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
-                  Flagged <span className="text-[10px] font-mono font-semibold text-amber-500">events</span>
-                </div>
-              </div>
-              <div>
-                <div className={`text-[26px] font-bold tracking-tight tabular-nums transition-colors ${threatCount > 0 ? 'text-rose-600' : 'text-slate-900'}`}>{threatCount}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
-                  Incidents <span className="text-[10px] font-mono font-semibold text-rose-500">{threatCount > 0 ? 'recorded' : '—'}</span>
-                </div>
-              </div>
-            </div>
           </div>
 
+          <dl className="dashboard-totals" aria-label="Simulation totals">
+            <div>
+              <dt>Events <span className="text-emerald-500">live</span></dt>
+              <dd className="text-slate-900">{formatEvents(eventCount)}</dd>
+            </div>
+            <div>
+              <dt>Flagged <span className="text-amber-500">events</span></dt>
+              <dd className="text-amber-600">{anomalyCount}</dd>
+            </div>
+            <div>
+              <dt>Incidents <span className="text-rose-500">{threatCount > 0 ? 'recorded' : '—'}</span></dt>
+              <dd className={`transition-colors ${threatCount > 0 ? 'text-rose-600' : 'text-slate-900'}`}>{threatCount}</dd>
+            </div>
+          </dl>
         </div>
 
-        {/* GRAPH */}
-        <div className="dashboard-network relative z-10">
+        <div className="dashboard-network correlation-panel relative z-10">
           <CorrelationGraph incident={latestIncident} />
         </div>
 
@@ -97,7 +88,7 @@ const Dashboard: React.FC = () => {
       {/* BOTTOM — Live Event Stream + Mountain */}
       <section aria-label="Event Telemetry" className="flex flex-col lg:flex-row gap-5">
         <div className="flex-[3] bg-white/90 rounded-3xl border border-slate-200/60 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
               <span className="relative flex h-2.5 w-2.5">
                 <span className={`absolute inline-flex h-full w-full rounded-full ${connected ? 'bg-rose-400 animate-ping' : 'bg-slate-300'} opacity-75`} />
@@ -111,7 +102,7 @@ const Dashboard: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="ml-auto flex items-center gap-3">
               {/* Inject-attack dropdown — triggers the real backend pipeline */}
               <div className="relative" ref={attackMenuRef}>
                 <button

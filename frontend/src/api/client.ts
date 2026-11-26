@@ -52,6 +52,13 @@ export const api = {
 };
 
 // ── Metrics response shape (from /api/metrics) ──────────────────────────────
+export interface BinaryScores {
+  precision: number;
+  recall: number;
+  f1: number;
+  false_positive_rate_benign?: number | null;
+}
+
 export interface PerClassMetric {
   precision: number;
   recall: number;
@@ -60,7 +67,13 @@ export interface PerClassMetric {
 }
 
 export interface MetricsResponse {
-  live_evaluation?: { source?: string; note?: string; anomaly_detection?: { precision: number; recall: number; f1: number; false_positive_rate_benign?: number; per_attack_recall?: Record<string, number> }; macro_f1?: number };
+  live_evaluation?: {
+    source?: string;
+    note?: string;
+    n_test?: number;
+    generated_at?: string;
+    anomaly_detection?: BinaryScores & { per_attack_recall?: Record<string, number> };
+  };
   detection: {
     source?: string;
     note?: string;
@@ -71,16 +84,13 @@ export interface MetricsResponse {
     n_validation?: number;
     n_test?: number;
     evaluated_at?: string;
-    attack_detection?: { precision: number; recall: number; f1: number; false_positive_rate_benign: number };
+    attack_detection?: BinaryScores;
     false_positive_rate_benign?: number | null;
     labels?: string[];
     per_class?: Record<string, PerClassMetric>;
-    anomaly_detection?: {
+    anomaly_detection?: BinaryScores & {
       model: string;
       threshold: number;
-      precision: number;
-      recall: number;
-      f1: number;
       preprocessing?: string;
       validation_fpr_budget?: number;
     } | null;

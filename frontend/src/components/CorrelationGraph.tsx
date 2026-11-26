@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
-import { Globe2, UserRound, Database, FileText, Server, ShieldAlert, Network, ArrowRight } from 'lucide-react';
+import { Globe2, UserRound, Database, FileText, Server, ShieldAlert, Network } from 'lucide-react';
 import type { Incident } from '../types/nexora';
+import IncidentInspector from './IncidentInspector';
 
 const icons = [Globe2, UserRound, ShieldAlert, Server, Database, FileText, Network];
 const kinds = ['Source IP', 'User account', 'Authentication', 'API endpoint', 'Database', 'File', 'Target host'];
@@ -30,7 +30,6 @@ export const CorrelationGraph = ({ incident }: { incident?: Incident | null }) =
   const selected = nodes.get(selectedId) ?? all.find(n => n.kind !== 'Source IP' && n.kind !== 'User account') ?? all[0];
   const evidence = incident?.evidence.filter(e => selected?.ids.includes(e.id)) ?? [];
   const event = evidence.find(e => e.id === eventId) ?? evidence[0];
-  const raw = incident?.events.find(e => e.id === event?.id);
   const visible = all.slice(0, 7);
   return <section className="entity-graph" aria-label="Correlation evidence graph">
     <div className="entity-map">
@@ -46,26 +45,13 @@ export const CorrelationGraph = ({ incident }: { incident?: Incident | null }) =
         const [x,y] = positions[i];
         return <button key={n.id} className={`entity-node ${selected?.id === n.id ? 'selected' : ''}`} style={{ left:`${x}%`, top:`${y}%`, '--node-color': n.kind === 'Source IP' ? '#8b5cf6' : n.kind === 'User account' ? '#3b82f6' : ['Database','Authentication','File'].includes(n.kind) ? '#ef4444' : '#a855f7' } as CSSProperties}
           onClick={() => { setSelectedId(n.id); setEventId(''); }} aria-pressed={selected?.id === n.id} aria-label={`${n.kind}: ${n.label}, ${n.ids.length} related events`}>
-          <span className="entity-icon"><Icon size={27} strokeWidth={1.6}/></span><span className="entity-label" title={n.label}>{n.kind === 'File' ? n.label.split('/').pop() : n.label}<small>{n.kind} · {n.ids.length} events</small></span>
+          <span className="entity-icon"><Icon size={27} strokeWidth={1.6}/></span><span className="entity-label" title={n.label}>{n.kind === 'File' ? n.label.split('/').pop() : n.label}<small>{n.kind} · {n.ids.length} event{n.ids.length === 1 ? '' : 's'}</small></span>
         </button>;
       })}
       {!incident && <div className="graph-empty"><ShieldAlert size={38}/><h3>No correlated incident</h3><p>Inject a simulated attack to inspect its connected entities.</p></div>}
-      <p className="graph-footnote">Shared incident evidence · select an entity to inspect</p>
+      {incident && <p className="graph-footnote">Select an entity to inspect its evidence</p>}
     </div>
-    <aside className="entity-inspector" aria-live="polite">
-      <div className="inspector-status"><ShieldAlert size={15}/> {incident ? incident.severity + ' severity' : 'Monitoring simulation'}</div>
-      <h3>{incident?.attack_type.replaceAll('_', ' ') ?? 'Incident details'}</h3>
-      <p className="text-xs text-slate-500 leading-relaxed">{incident?.description ?? 'Connected events become an evidence trail. No incident is shown until the correlation engine reconstructs one.'}</p>
-      {incident && <><dl className="inspector-facts"><div title="Rule-based evidence strength; not a calibrated attack probability"><dt>Evidence score</dt><dd>{Math.round(incident.confidence * 100)}/100</dd></div><div><dt>Related events</dt><dd>{incident.events.length}</dd></div><div><dt>First seen</dt><dd>{new Date(incident.timeline.started_at).toLocaleTimeString()}</dd></div></dl>
-        <p className="text-[11px] text-slate-500">Evidence score is heuristic, not an attack probability.</p>
-        {selected && <div className="node-evidence"><strong>{selected.label}</strong><small>{selected.kind}</small>
-          {evidence.length > 0 && <select aria-label="Related evidence event" value={event?.id ?? ''} onChange={e => setEventId(e.target.value)}>{evidence.map(e => <option key={e.id} value={e.id}>{new Date(e.timestamp).toLocaleTimeString()} · {e.event_type.replaceAll('_',' ')}</option>)}</select>}
-          <p>{event?.reason ?? 'Linked through the same incident.'}</p>
-          {raw?.metadata && <dl className="node-metadata">{Object.entries(raw.metadata).map(([k,v]) => <div key={k}><dt>{k.replaceAll('_',' ')}</dt><dd>{String(v)}</dd></div>)}</dl>}
-        </div>}
-        <Link className="investigate-link" to={`/incidents?incident=${encodeURIComponent(incident.id)}`}>Investigate <ArrowRight size={16}/></Link>
-      </>}
-    </aside>
+    <IncidentInspector incident={incident} entity={selected} evidence={evidence} selected={event} onSelect={setEventId} />
     {all.length > 7 && <div className="extra-entities">{all.slice(7).map(n => <button key={n.id} onClick={() => {setSelectedId(n.id); setEventId('');}}>{n.kind}: {n.label}</button>)}</div>}
   </section>;
 };

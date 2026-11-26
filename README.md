@@ -1,17 +1,77 @@
-# Nexora
+<p align="center">
+  <img src="frontend/public/nexora-mark.svg" width="56" height="56" alt="">
+</p>
 
-Nexora is a local security monitoring workspace that scores simulated application events, correlates related activity, and presents the evidence behind suspected incidents. The dashboard streams events and incidents as the backend processes them.
+<h1 align="center">Nexora</h1>
+
+<p align="center">A local security monitoring lab for exploring how simulated events become incidents.</p>
+
+<p align="center">
+  <a href="#start-on-windows">Start on Windows</a> ·
+  <a href="#try-a-demo">Try a demo</a> ·
+  <a href="#understand-the-results">Understand the results</a> ·
+  <a href="#development">Development</a>
+</p>
+
+![Nexora overview with a simulated incident, its evidence graph and the live event stream](docs/images/dashboard.jpg)
 
 ## Start on Windows
 
-1. Install **Python 3.12 or 3.13** and **Node.js 24**, including npm. Open a new terminal after installing them so the updated `PATH` is available.
-2. Clone the repository and double-click **`run.bat`** in the project root. `Start Nexora.bat` opens the same launcher.
-3. On the first run, enter an email and a password of at least 12 characters in the terminal. The launcher creates `.venv`, installs dependencies, builds the frontend, and trains the application model when its artifacts are missing. The first run needs internet access for package installation and can take a few minutes.
-4. Sign in when the browser opens at [127.0.0.1:8000](http://127.0.0.1:8000/). Keep the terminal open while using Nexora. Press **Ctrl+C** to stop it.
+Install **Python 3.12 or 3.13** and **Node.js 24** with npm. Open a new terminal after installing them so Windows picks up the updated `PATH`.
 
-Use the **Remember me** option to keep the cookie for up to seven days across browser restarts while the server stays running. Restarting the server ends its sessions. To reset the local account, stop Nexora, open PowerShell at the project root, and run `./run.bat --reset-account`. Start it again after setting the new password.
+1. Clone Nexora and double-click [run.bat](run.bat) in the project root. [Start Nexora.bat](Start%20Nexora.bat) opens the same launcher.
+2. On the first run, create a local account with an email and a password of at least 12 characters. Allow a few minutes for dependency installation, the frontend build, and model training. Package installation requires internet access.
+3. Sign in when Nexora opens at [127.0.0.1:8000](http://127.0.0.1:8000/). Keep the launcher window open while you use the app. Press **Ctrl+C** there to stop it.
 
-### Manual setup and development
+Later launches reuse your account, installed dependencies, and trained model files. The launcher rebuilds the frontend when its inputs change. **Remember me** keeps the browser cookie for up to seven days while the server stays running. A server restart expires the session, and you can sign in again with the same password.
+
+## Try a demo
+
+1. Open **Overview → Inject Attack** and choose **Brute Force**, **Port Scan**, **API Abuse**, or **Data Exfiltration**. **Random Attack** picks one of these four scenarios.
+2. Watch **Live Events** for records from the simulator and the detection engine’s flags.
+3. Select a node in **Correlation** and choose a related event to inspect its details. Open **Investigate** to see the reconstructed timeline and suggested response.
+
+| Scenario | Evidence you can inspect |
+| --- | --- |
+| Brute Force | Failed logins targeting the same account, which can span several source IPs. |
+| Port Scan | Connection attempts from one source to distinct host and port destinations. |
+| API Abuse | A burst of API requests linked to the same source. |
+| Data Exfiltration | A login, a large database read, and a bulk download linked by session. |
+
+## Understand the results
+
+The local pipeline feeds simulated application events into an event window. Isolation Forest assigns anomaly scores, detection rules flag supported patterns, and correlation templates link related events using accounts, sessions, IP addresses, and timing. The app stores events and incidents and streams updates to the dashboard.
+
+**Analytics** shows measured results with their source:
+
+| View | What it measures |
+| --- | --- |
+| Real network-flow benchmark | Offline classifier and anomaly-model performance on held-out CICIDS2017 flows. |
+| Live simulator activity | Events processed, flagged events, recorded incidents, and peak processing time from the local run. |
+| Application model on simulated events | Anomaly-score performance on a held-out set of simulated application events. |
+| Simulated correlation checks | How many of the four scenarios produced the expected incident. |
+
+To refresh the network-flow benchmark, place the CICIDS2017 MachineLearningCVE CSVs in `data/raw/` and run the command below from the project root. The script samples up to 200,000 rows by default and writes the results to [data/processed/metrics_real.json](data/processed/metrics_real.json). Reload Analytics when the run finishes.
+
+```powershell
+.\.venv\Scripts\python.exe -m detection.benchmark_cicids --dataset cicids2017
+```
+
+## Development
+
+| Path | Responsibility |
+| --- | --- |
+| [backend](backend/) | FastAPI, local sign-in, storage, and the WebSocket feed |
+| [frontend](frontend/) | React workspace and sign-in page, with its own npm manifest and lockfile |
+| [p2-pipeline](p2-pipeline/) | Event schema and simulator |
+| [detection](detection/) | Features, model training, and offline evaluation |
+| [correlation](correlation/) | Incident templates, matching, and evidence scoring |
+| [tests](tests/) and [docs](docs/) | Regression checks, architecture diagrams, project reports, and test cases |
+
+The local app stores events in `nexora.db`. The account email and salted password hash are stored in `data/local/account.json`. Git ignores local account data, databases, dependencies, raw datasets, and generated model artifacts. Run one application process for the local pipeline and its browser sessions.
+
+<details>
+<summary>Manual Windows setup and frontend development</summary>
 
 Run these commands in the folder containing `frontend/` and `requirements.txt`.
 
@@ -25,46 +85,12 @@ npm run build --prefix frontend
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-For frontend development, leave Uvicorn running and execute `npm run dev --prefix frontend` in another terminal. Open the URL Vite prints. Vite proxies `/api` and `/ws` through the same browser origin so the session cookie works with both HTTP and the event stream.
+With Uvicorn running, launch `npm run dev --prefix frontend` in another terminal for frontend development. Open the URL Vite prints. Vite proxies `/api` and `/ws` through the same browser origin.
 
-If npm reports `ENOENT` for `package.json`, check the working directory and use `--prefix frontend`. If `npm ci` reports a missing package on an older clone, update the clone to get the repaired `frontend/package-lock.json`. The optional `@emnapi/wasi-threads` pin keeps Tailwind's bundled dependency resolvable by npm 11. If port 8000 is occupied by another service, stop that service or run Nexora manually on a different port and open that server's URL.
+</details>
 
-## How Nexora works
-
-```text
-Simulator → event window → anomaly scoring and detection rules
-          → correlation templates → SQLite/Postgres → REST and WebSocket → dashboard
-```
-
-Isolation Forest scores unusual application events. Rules flag supported patterns, and correlation templates use timestamps, accounts, sessions and addresses to assemble the evidence. The interface presents suspected incidents for review and shows response recommendations.
-
-| Simulation | Evidence Nexora links |
-| --- | --- |
-| Brute force | Five failed logins within 120 seconds for one account across IPs and sessions. A later login and same-session access can form a compromise chain. |
-| Port scan | Attempts to at least 15 distinct host/port destinations from one source IP within 60 seconds. |
-| API abuse | At least 25 API calls from a source IP in a 30-second window. |
-| Data exfiltration | A login, a large database read, and a bulk download in the same session. |
-
-To demonstrate the workflow, open **Overview → Inject Attack**, select a simulation and inspect the resulting **Correlation** graph or **Incidents** record. The simulation generates records for the app. **Analytics** separates the application model's synthetic evaluation, the offline CICIDS flow benchmark and the correlation scenario checks.
-
-## Repository layout
-
-```text
-backend/        FastAPI application, local sign-in, storage and live event delivery
-frontend/       React dashboard and sign-in page, with its own npm manifest and lockfile
-detection/      Feature extraction, training and offline evaluation
-correlation/    Incident templates, matching and risk scoring
-p2-pipeline/    Event schema and simulator
-data/           Local account, raw dataset directory and benchmark artifacts
-notebooks/      Exploratory data analysis
-tests/          Python and frontend regression checks
-docs/           Architecture diagrams, engineering notes, project files and test cases
-run.bat        Windows entry point
-```
-
-Local telemetry is stored in `nexora.db`. The account email and salted password hash are stored in `data/local/account.json`. Git ignores those files, raw datasets, the Python environment, `node_modules`, the frontend build and generated model artifacts. Each clone creates its own local state. One application process owns the event pipeline and active sessions.
-
-## Verify changes
+<details>
+<summary>Run the checks</summary>
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pytest httpx
@@ -76,9 +102,12 @@ node tests/test_event_display.mjs
 node tests/test_live_snapshot.mjs
 ```
 
-## Run with Docker Compose
+</details>
 
-Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a long URL-safe password. Docker builds the frontend and trains the application models. Create the account in the shared volume before opening the workspace.
+<details>
+<summary>Run with Docker Compose and PostgreSQL</summary>
+
+Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a long URL-safe password. Build the app, create its local account in the shared volume, and start the services.
 
 ```powershell
 docker compose build app
@@ -86,6 +115,17 @@ docker compose run --rm --no-deps app python -m backend.app.local_account
 docker compose up -d
 ```
 
-Open [127.0.0.1:8000](http://127.0.0.1:8000/). Compose keeps PostgreSQL and the account file in named volumes. The local account and in-process sessions are intended for the local demo.
+Open [127.0.0.1:8000](http://127.0.0.1:8000/). Compose stores the PostgreSQL database and account file in named volumes.
 
-See the [ML upgrade notes](docs/engineering/ML_UPGRADE.md), [engineering audit](docs/engineering/AUDIT.md), [viva guide](docs/project/VIVA_GUIDE.md) and [manual test cases](docs/testing/Nexora_Test_Cases.docx) for evaluation details and demonstration material.
+</details>
+
+### Common setup issues
+
+| Symptom | What to do |
+| --- | --- |
+| You forgot the local password | Stop Nexora, run `.\run.bat --reset-account` in PowerShell, and start it again. |
+| npm reports `ENOENT` for `package.json` | Run `npm ci --prefix frontend` from the project root. |
+| `npm ci` reports a missing lockfile entry | Update an older checkout to get the current [frontend lockfile](frontend/package-lock.json). |
+| Port 8000 is busy | Close the app using the port or start Uvicorn manually on another port and open that address. |
+
+For a walkthrough with your examiner, see the [viva guide](docs/project/VIVA_GUIDE.md), [architecture diagrams](docs/architecture/diagrams/), and [manual test cases](docs/testing/Nexora_Test_Cases.docx).

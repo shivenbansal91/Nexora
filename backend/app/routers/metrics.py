@@ -19,6 +19,14 @@ router = APIRouter(tags=["metrics"])
 _corr_cache: dict | None = None
 
 
+def _read_report(path: Path) -> dict:
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return report if isinstance(report, dict) else {}
+
+
 def _correlation_selfcheck() -> dict:
     """Reproducible correlation accuracy: inject each scoped attack into benign
     traffic and check it is reconstructed into one correctly-typed incident."""
@@ -56,21 +64,16 @@ def _correlation_selfcheck() -> dict:
 
 @router.get("/metrics")
 def metrics():
-    model_metrics = {}
     p = Path(settings.metrics_path)
-    if p.exists():
-        try:
-            model_metrics = json.loads(p.read_text())
-        except Exception:
-            model_metrics = {}
-
+    live_evaluation = _read_report(p)
+    model_metrics = dict(live_evaluation)
     real_path = p.with_name("metrics_real.json")
-    live_evaluation = dict(model_metrics)
     if real_path.exists():
-        try:
-            real = json.loads(real_path.read_text())
-            model_metrics = {**real, **real["classifier"]}
-        except (OSError, ValueError, KeyError):
+        real = _read_report(real_path)
+        classifier = real.get("classifier")
+        if isinstance(classifier, dict) and real.get("source") in ("real:cicids2017", "real:unsw"):
+            model_metrics = {**real, **classifier}
+        else:
             model_metrics = {"source": "unavailable", "note": "Real benchmark file is unreadable. Re-run detection.benchmark_cicids."}
 
     if model_metrics.get('source') == 'simulated':
