@@ -49,7 +49,8 @@ data/local/
 
 # Local project reports and test files
 /docs/engineering/
-/docs/project/
+/docs/project/*
+!/docs/project/journal/
 /docs/images/
 /output/
 /tests/
