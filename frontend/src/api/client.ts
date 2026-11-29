@@ -16,18 +16,27 @@ async function getJSON<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function submitCredentials(path: string, credentials: Record<string, string | boolean>, fallback: string) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(typeof data.detail === 'string' ? data.detail : fallback);
+  }
+}
+
+export type RegistrationMode = 'local' | 'invite' | 'closed';
+
 export const api = {
   session: () => getJSON<{ authenticated: boolean }>('/api/auth/session'),
-  login: async (email: string, password: string, remember: boolean) => {
-    const response = await fetch('/api/auth/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, remember }),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not sign in. Check your details and try again.');
-    }
-  },
+  registration: () => getJSON<{ mode: RegistrationMode }>('/api/auth/registration'),
+  login: (email: string, password: string, remember: boolean) =>
+    submitCredentials('/api/auth/login', { email, password, remember }, 'Could not sign in. Check your details and try again.'),
+  register: (email: string, password: string, invite_code: string) =>
+    submitCredentials('/api/auth/register', { email, password, invite_code }, 'Could not create your account. Check your details and try again.'),
   logout: async () => {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
     if (!response.ok) throw new Error('Could not sign out. Try again.');

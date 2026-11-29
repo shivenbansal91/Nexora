@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, Eye, EyeOff, FileText, Globe2, Layers3, LockKeyhole, Mail, Server, Share2, ShieldAlert, UserRound, Video } from 'lucide-react';
-import { api } from '../../api/client';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, Eye, EyeOff, FileText, Globe2, KeyRound, Layers3, LockKeyhole, Mail, Server, Share2, ShieldAlert, UserRound, Video } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { api, type RegistrationMode } from '../../api/client';
 import './login.css';
 
 const features = [
@@ -36,26 +37,45 @@ function EvidenceIllustration() {
   </figure>;
 }
 
-export default function LoginPage({ onLogin }: { onLogin: () => void }) {
+export default function LoginPage({ onLogin, signup }: { onLogin: () => void; signup: boolean }) {
+  const { state } = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [registration, setRegistration] = useState<RegistrationMode | 'loading' | 'unavailable'>('loading');
+
+  useEffect(() => {
+    let active = true;
+    api.registration()
+      .then(({ mode }) => { if (active) setRegistration(mode); })
+      .catch(() => { if (active) setRegistration('unavailable'); });
+    return () => { active = false; };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     setError('');
+    const email = String(values.get('email'));
+    const password = String(values.get('password'));
+    if (signup && password !== values.get('confirm')) {
+      setError('Enter the same password in both fields.');
+      return;
+    }
     setBusy(true);
     try {
-      await api.login(String(values.get('email')), String(values.get('password')), values.has('remember'));
+      if (signup) await api.register(email, password, String(values.get('invite') ?? ''));
+      else await api.login(email, password, values.has('remember'));
       onLogin();
     } catch (failure) {
-      setError(failure instanceof TypeError ? 'Cannot reach Nexora. Check that the local server is running.' : (failure as Error).message);
+      setError(failure instanceof TypeError ? 'Cannot reach Nexora. Try again when the server is available.' : (failure as Error).message);
     } finally {
       setBusy(false);
     }
   }
+
+  const canRegister = registration === 'local' || registration === 'invite';
 
   return <main className="login-page">
     <svg className="login-waves" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
@@ -77,18 +97,33 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
         <EvidenceIllustration/>
         <section className="login-card" aria-labelledby="login-title">
           <Brand/>
-          <h2 id="login-title">Welcome Back</h2>
-          <p className="login-subtitle">Sign in to your Nexora account</p>
-          <form onSubmit={submit}>
+          <h2 id="login-title">{signup ? 'Create an Account' : 'Welcome Back'}</h2>
+          <p className="login-subtitle">{signup ? 'Join the Nexora workspace' : 'Sign in to your Nexora account'}</p>
+          {signup && !canRegister ? <p className="login-signup-status" role="status">
+            {registration === 'loading' && 'Checking whether you can sign up…'}
+            {registration === 'closed' && 'Registration is closed. Contact the workspace owner.'}
+            {registration === 'unavailable' && 'Signup is unavailable. Reload the page to try again.'}
+          </p> : <form onSubmit={submit}>
             <label className="login-input"><Mail aria-hidden="true"/><span className="sr-only">Email</span><input name="email" type="email" placeholder="Email" autoComplete="username" maxLength={254} required/></label>
-            <div className="login-input"><LockKeyhole aria-hidden="true"/><label className="sr-only" htmlFor="login-password">Password</label><input id="login-password" name="password" type={showPassword ? 'text' : 'password'} placeholder="Password" autoComplete="current-password" maxLength={128} required/>
+            <div className="login-input"><LockKeyhole aria-hidden="true"/><label className="sr-only" htmlFor="login-password">Password</label><input id="login-password" name="password" type={showPassword ? 'text' : 'password'} placeholder="Password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 12 : undefined} maxLength={128} aria-describedby={signup ? 'signup-password-help' : undefined} required/>
               <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <Eye aria-hidden="true"/> : <EyeOff aria-hidden="true"/>}</button>
             </div>
-            <div className="login-options"><label><input type="checkbox" name="remember"/>Remember me</label><button type="button" aria-expanded={showRecovery} aria-controls="login-recovery" onClick={() => setShowRecovery(!showRecovery)}>Forgot password?</button></div>
-            <p id="login-recovery" hidden={!showRecovery} className="login-help">Stop the local server and run <strong>run.bat --reset-account</strong> from the project folder, then start Nexora again.</p>
+            {signup ? <>
+              <label className="login-input"><LockKeyhole aria-hidden="true"/><span className="sr-only">Confirm password</span><input name="confirm" type={showPassword ? 'text' : 'password'} placeholder="Confirm password" autoComplete="new-password" maxLength={128} required/></label>
+              {registration === 'invite' && <label className="login-input"><KeyRound aria-hidden="true"/><span className="sr-only">Invite code</span><input name="invite" type="password" placeholder="Invite code" autoComplete="off" maxLength={128} required/></label>}
+              <p id="signup-password-help" className="login-signup-hint">Use at least 12 characters for your password.</p>
+            </> : <>
+              <div className="login-options"><label><input type="checkbox" name="remember"/>Remember me</label><button type="button" aria-expanded={showRecovery} aria-controls="login-recovery" onClick={() => setShowRecovery(!showRecovery)}>Forgot password?</button></div>
+              <p id="login-recovery" hidden={!showRecovery} className="login-help">Contact the workspace owner if you need to reset your password.</p>
+            </>}
             {error && <p className="login-error" role="alert">{error}</p>}
-            <button className="login-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Log In'}<ArrowRight aria-hidden="true"/></button>
-          </form>
+            <button className="login-submit" type="submit" disabled={busy}>
+              {signup ? (busy ? 'Creating account…' : 'Create Account') : (busy ? 'Signing in…' : 'Log In')}
+              <ArrowRight aria-hidden="true"/>
+            </button>
+          </form>}
+          {signup && <p className="login-switch">Already have an account? <Link to="/login" state={state}>Log in</Link></p>}
+          {!signup && canRegister && <p className="login-switch">New to Nexora? <Link to="/signup" state={state}>Create an account</Link></p>}
         </section>
       </div>
     </div>

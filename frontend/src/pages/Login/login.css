@@ -67,6 +67,10 @@
 .login-submit:disabled { opacity: .65; cursor: wait; }
 .login-help, .login-error { margin: -.5rem 0 1rem; color: #514968; font-size: .85rem; overflow-wrap: anywhere; }
 .login-error { color: #a2203d; }
+.login-signup-hint { margin: .85rem 0 1.3rem; color: #514968; font-size: .85rem; }
+.login-signup-status, .login-switch { color: #514968; text-align: center; font-size: .9rem; }
+.login-switch { margin-top: 1.1rem; }
+.login-switch a { color: #5e2ac4; font-weight: 600; text-decoration: underline; text-underline-offset: .17em; }
 @media (max-width: 1050px) {
   .login-layout { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 36px; margin-top: 40px; }
   .login-card { grid-column: 2; grid-row: 1 / span 2; align-self: start; }

@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
-from backend.app.local_account import ACCOUNT_PATH, main as setup_account
+from backend.app.local_account import main as setup_account
 
 ROOT = Path(__file__).resolve().parent
 URL = 'http://127.0.0.1:8000'
@@ -96,8 +96,8 @@ def main():
             setup_account()
             return 0
         if is_ready():
-            if 'authenticated' not in get_json('/api/auth/session'):
-                raise RuntimeError('An earlier Nexora server is running. Stop it and reopen run.bat to load the sign-in page.')
+            if 'mode' not in get_json('/api/auth/registration'):
+                raise RuntimeError('An earlier Nexora server is running. Stop it and reopen run.bat to load account signup.')
             print('Nexora is already running. Opening the dashboard.', flush=True)
             webbrowser.open(URL + '/')
             return 0
@@ -107,8 +107,6 @@ def main():
                 probe.bind(('127.0.0.1', 8000))
             except OSError as error:
                 raise RuntimeError('Port 8000 is in use, but a healthy Nexora server was not found. Close the conflicting server and try again.') from error
-        if not ACCOUNT_PATH.is_file():
-            setup_account()
         prepare_frontend()
         python = prepare_backend()
         print('Starting Nexora. Keep this window open. Press Ctrl+C to stop.', flush=True)

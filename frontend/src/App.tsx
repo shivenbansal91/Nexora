@@ -31,12 +31,15 @@ function WorkspaceRoutes() {
 
   if (authenticated === null) return <main className="p-8 text-sm" role="status">Checking your Nexora session…</main>;
   if (!authenticated) {
-    if (pathname === '/' || pathname === '/login') return <LoginPage onLogin={() => setAuthenticated(true)}/>;
+    if (pathname === '/' || pathname === '/login' || pathname === '/signup') {
+      return <LoginPage key={pathname} signup={pathname === '/signup'} onLogin={() => setAuthenticated(true)}/>;
+    }
     return <Navigate to="/login" replace state={{ returnTo: pathname + search }}/>;
   }
 
   return <Routes>
     <Route path="/login" element={<Navigate to={returnTo} replace/>}/>
+    <Route path="/signup" element={<Navigate to={returnTo} replace/>}/>
     <Route element={<LiveProvider><AppLayout onSignedOut={() => setAuthenticated(false)}/></LiveProvider>}>
       <Route index element={<Navigate to="/dashboard" replace/>}/>
       <Route path="dashboard" element={<Dashboard/>}/>

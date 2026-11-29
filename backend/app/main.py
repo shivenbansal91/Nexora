@@ -52,7 +52,8 @@ async def protect_workspace(request: Request, call_next):
     if path == '/api' or path.startswith('/api/'):
         if request.method not in {'GET', 'HEAD', 'OPTIONS'} and not auth.trusted_origin(request):
             return JSONResponse({'detail': 'Origin is not allowed.'}, 403)
-        public = {'/api', '/api/health', '/api/auth/login', '/api/auth/logout', '/api/auth/session'}
+        public = {'/api', '/api/health', '/api/auth/login', '/api/auth/logout', '/api/auth/session',
+                  '/api/auth/registration', '/api/auth/register'}
         if request.method != 'OPTIONS' and path not in public and not auth.authenticated(request):
             return JSONResponse({'detail': 'Sign in to continue.'}, 401)
         response = await call_next(request)

@@ -1,4 +1,4 @@
-"""ORM models: persisted events and reconstructed incidents."""
+"""ORM models for accounts, events and incidents."""
 
 from datetime import datetime, timezone
 
@@ -10,6 +10,14 @@ from .db import Base
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class AccountRow(Base):
+    __tablename__ = "accounts"
+
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    salt: Mapped[str] = mapped_column(String(32))
+    digest: Mapped[str] = mapped_column(String(128))
 
 
 class EventRow(Base):

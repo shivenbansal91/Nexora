@@ -1,14 +1,23 @@
-"""Create or reset the single account for a local Nexora installation."""
+"""Create or reset a launcher-managed Nexora account."""
 
 import hashlib
 import json
 import os
 import secrets
+import sys
 from getpass import getpass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ACCOUNT_PATH = Path(__file__).resolve().parents[2] / 'data' / 'local' / 'account.json'
+
+
+def normalize_email(value: str) -> str:
+    email = value.strip().lower()
+    if (len(email) > 254 or email.count('@') != 1 or not all(email.split('@'))
+            or any(char.isspace() or not char.isprintable() for char in email)):
+        raise ValueError('Enter a valid email address.')
+    return email
 
 
 def password_digest(password: str, salt: bytes) -> str:
@@ -28,17 +37,46 @@ def write_account(path: Path, email: str, password: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def main() -> None:
-    print('Set up your Nexora account. Restart the server after a password reset.')
-    email = input('Email: ').strip().lower()
-    if len(email) > 254 or email.count('@') != 1 or not all(email.split('@')) or any(c.isspace() for c in email):
-        raise SystemExit('Enter a valid email address.')
+def prompt_password() -> str:
     password = getpass('Password (at least 12 characters): ')
     if not 12 <= len(password) <= 128 or password != getpass('Confirm password: '):
         raise SystemExit('Use 12–128 characters and enter the same password twice.')
-    write_account(ACCOUNT_PATH, email, password)
+    return password
+
+
+def main() -> None:
+    print('Set up a launcher-managed Nexora account. Restart the server after a password reset.')
+    try:
+        email = normalize_email(input('Email: '))
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    write_account(ACCOUNT_PATH, email, prompt_password())
     print('Local account saved.')
 
 
+def reset_user(email: str) -> None:
+    from .db import SessionLocal
+    from .models import AccountRow
+
+    try:
+        email = normalize_email(email)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    with SessionLocal() as db:
+        account = db.get(AccountRow, email)
+        if account is None:
+            raise SystemExit('No browser-created Nexora account uses that email.')
+        salt = secrets.token_bytes(16)
+        account.salt = salt.hex()
+        account.digest = password_digest(prompt_password(), salt)
+        db.commit()
+    print('Password saved. Restart the Nexora app to end existing sessions.')
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == '--reset-user':
+        reset_user(sys.argv[2])
+    elif len(sys.argv) == 1:
+        main()
+    else:
+        raise SystemExit('Usage: python -m backend.app.local_account [--reset-user EMAIL]')
